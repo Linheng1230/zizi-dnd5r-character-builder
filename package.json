@@ -1,0 +1,12 @@
+{
+  "name": "zizi-dnd5r-character-builder",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test tests/*.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

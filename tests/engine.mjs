@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {derive,fresh,hit,rest,validate} from '../site/js/engine.js';
+test('戰士升級、護甲與受傷',()=>{const h=fresh();assert.equal(derive(h).maxHP,11);h.level=3;assert.equal(derive(h).maxHP,25);h.armor='chain';h.shield=true;assert.equal(derive(h).ac,18);h.temp=3;hit(h,5);assert.equal(derive(h).hp,23);assert.equal(derive(h).surge,1);assert.deepEqual(validate(JSON.parse(JSON.stringify(h))),h)});
+test('兩版回氣及休息',()=>{const h=fresh();h.windSpent=2;rest(h,false);assert.equal(derive(h).wind,1);h.edition='2014';rest(h,false);assert.equal(h.windSpent,0);h.level=20;assert.equal(derive(h).pb,6);assert.equal(derive(h).winds,1)});
