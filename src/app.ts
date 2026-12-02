@@ -1,6 +1,6 @@
 import {setupScores} from './scores.js';
 import {migrate,type Migration} from './legacy.js';
-import {abilities,derive,fresh,hit,rest,validate,type Hero} from './engine.js';
+import {abilities,skillChoices,derive,fresh,hit,rest,validate,type Hero} from './engine.js';
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const message=(s:string)=>el('message').textContent=s;
 const db=await new Promise<IDBDatabase>((resolve,reject)=>{const req=indexedDB.open('zizi-travellers',1);req.onupgradeneeded=()=>req.result.createObjectStore('heroes',{keyPath:'id'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
@@ -11,10 +11,23 @@ function button(parent:HTMLElement,title:string,act:()=>void,disabled=false){con
 function field(parent:string,title:string,value:string,choices:string[]|null,change:(s:string)=>void){const l=document.createElement('label');l.textContent=title;const i=choices?document.createElement('select'):document.createElement('input');if(choices&&i instanceof HTMLSelectElement)for(const s of choices)i.add(new Option(s,s));i.value=value;i.onchange=()=>{change(i.value);save()};l.append(i);el(parent).append(l)}
 const assignScores=setupScores(scores=>{hero.scores=scores;save()});
 function draw(){const d=derive(hero);for(const id of ['library','fields','abilities','actions'])el(id).replaceChildren();for(const h of heroes)button(el('library'),h.name,()=>{hero=h;draw()},h.id===hero.id);
-field('fields','角色名稱',hero.name,null,s=>hero.name=s.trim()||'新冒險者');field('fields','規則版本',hero.edition,['2024','2014'],s=>hero.edition=s as Hero['edition']);field('fields','戰士等級',String(hero.level),Array.from({length:20},(_,i)=>String(i+1)),s=>hero.level=+s);
+field('fields','角色名稱',hero.name,null,s=>hero.name=s.trim()||'新冒險者');field('fields','規則版本',hero.edition,['2024','2014'],s=>{hero.edition=s as Hero['edition'];hero.skills=hero.skills?.filter(skill=>skillChoices(hero.edition).includes(skill))});field('fields','戰士等級',String(hero.level),Array.from({length:20},(_,i)=>String(i+1)),s=>hero.level=+s);
 field('fields','護甲',hero.armor==='chain'?'鎖子甲':'無甲',['無甲','鎖子甲'],s=>hero.armor=s==='無甲'?'none':'chain');field('fields','盾牌',hero.shield?'持盾':'未持盾',['持盾','未持盾'],s=>hero.shield=s==='持盾');
 button(el('fields'),'分配基礎屬性',assignScores);abilities.forEach((a,i)=>field('abilities',a,String(hero.scores[i]),Array.from({length:30},(_,j)=>String(j+1)),s=>hero.scores[i]=+s));
 el<HTMLTextAreaElement>('notes').value=hero.notes;el('sheet').textContent=[hero.name,'戰士 '+hero.level+' 級 · '+hero.edition,'生命值 '+d.hp+' / '+d.maxHP+'　暫時 '+hero.temp,'防禦等級 '+d.ac+'（'+(hero.armor==='chain'?'鎖子甲 16':'無甲 10 加敏捷調整值')+(hero.shield?'、盾牌 +2':'')+'）','熟練加值 +'+d.pb,'先攻 '+d.mods[1],'回氣 '+d.wind+' / '+d.winds,'動作如潮 '+d.surge+' / '+d.surges].join('\n');
+const selected=hero.skills??[];
+for(let slot=0;slot<2;slot++){
+  const options=skillChoices(hero.edition).filter(skill=>!selected.includes(skill)||selected[slot]===skill);
+  field('fields','職業技能 '+(slot+1),selected[slot]??'待選擇',['待選擇',...options],value=>{
+    const updated=selected.slice();
+    updated[slot]=value;
+    hero.skills=updated.filter(skill=>skill&&skill!=='待選擇');
+  });
+}
+const signed=(n:number)=>n<0?String(n):'+'+n;
+el('sheet').textContent+='\n職業技能（'+selected.length+'/2） '+d.skills.map(s=>s.name+' '+signed(s.bonus)).join('、');
+el('sheet').textContent+='\n豁免 '+abilities.map((name,i)=>name+' '+signed(d.saves[i])).join('、');
+el('sheet').textContent+='\n武器熟練：簡易、軍用。護甲訓練：輕甲、中甲、重甲與盾牌。';
 const migration=(hero as Hero & {migration?:Migration}).migration;
 if(migration&&typeof migration.original==='string'&&Array.isArray(migration.pending)){el('sheet').textContent+='\n遷移待核對：'+migration.pending.join('、');button(el('actions'),'下載遷移前原檔',()=>{const u=URL.createObjectURL(new Blob([migration.original],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='original.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)})}
 const action=(title:string,fn:()=>void,disabled=false)=>button(el('actions'),title,()=>{fn();save()},disabled);
